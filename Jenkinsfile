@@ -9,7 +9,7 @@ pipeline {
     }
 
     environment {
-        IMAGE_NAME = 'YOUR_DOCKERHUB_USERNAME/calculator'
+        IMAGE_NAME = 'veeresha22/calculator'
         IMAGE_TAG = 'latest'
     }
 
@@ -37,6 +37,7 @@ pipeline {
         stage('SonarQube Analysis') {
             steps {
                 echo 'Performing static code analysis'
+
                 withSonarQubeEnv('SonarQube-Local') {
                     bat 'mvn -B sonar:sonar'
                 }
@@ -46,12 +47,15 @@ pipeline {
         stage('Docker Build') {
             steps {
                 echo 'Building Docker image'
+
                 bat 'docker build -t %IMAGE_NAME%:%IMAGE_TAG% .'
             }
         }
 
         stage('Docker Hub Push') {
             steps {
+                echo 'Pushing Docker image to Docker Hub'
+
                 withCredentials([
                     usernamePassword(
                         credentialsId: 'dockerhub-credentials',
@@ -61,10 +65,13 @@ pipeline {
                 ]) {
                     bat '''
                         @echo off
+
                         echo %DOCKER_TOKEN% | docker login -u %DOCKER_USER% --password-stdin
+
                         if errorlevel 1 exit /b 1
 
                         docker push %IMAGE_NAME%:%IMAGE_TAG%
+
                         if errorlevel 1 exit /b 1
 
                         docker logout
@@ -78,9 +85,11 @@ pipeline {
         success {
             echo 'SUCCESS: Build, Tests, SonarQube Analysis and Docker Hub Push completed!'
         }
+
         failure {
             echo 'FAILED: Check Jenkins Console Output.'
         }
+
         always {
             echo 'Pipeline execution finished.'
         }
