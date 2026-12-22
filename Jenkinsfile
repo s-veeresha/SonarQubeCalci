@@ -51,31 +51,46 @@ pipeline {
             }
         }
 
-        stage('Docker Hub Push') {
-            steps {
-                echo 'Pushing Docker image to Docker Hub'
+       
+stage('Docker Hub Push') {
+    steps {
+        echo 'Checking Docker Hub authentication'
 
-              withCredentials([
-    usernamePassword(
-        credentialsId: 'dockerhub-pat-check',
-        usernameVariable: 'DOCKER_USER',
-        passwordVariable: 'DOCKER_TOKEN'
-    )
-]) {
-    bat '''
-        @echo off
-        echo %DOCKER_TOKEN% | docker login --username %DOCKER_USER% --password-stdin
-        if errorlevel 1 exit /b 1
+        withCredentials([
+            usernamePassword(
+                credentialsId: 'dockerhub-pat-check',
+                usernameVariable: 'DOCKER_USER',
+                passwordVariable: 'DOCKER_TOKEN'
+            )
+        ]) {
+            bat '''
+                @echo off
 
-        docker push %IMAGE_NAME%:%IMAGE_TAG%
-        if errorlevel 1 exit /b 1
+                echo Checking Docker username...
+                echo Username: %DOCKER_USER%
 
-        docker logout
-    '''
-}
-            }
+                powershell -NoProfile -Command "Write-Host ('Token length: ' + $env:DOCKER_TOKEN.Length)"
+
+                if "%DOCKER_USER%"=="" exit /b 1
+
+                echo Testing Docker Hub login...
+
+                echo %DOCKER_TOKEN% | docker login --username %DOCKER_USER% --password-stdin
+
+                if errorlevel 1 exit /b 1
+
+                echo Docker Hub login successful!
+
+                docker push %IMAGE_NAME%:%IMAGE_TAG%
+
+                if errorlevel 1 exit /b 1
+
+                docker logout
+            '''
         }
     }
+}
+
 
     post {
         success {
