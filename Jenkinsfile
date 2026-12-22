@@ -55,29 +55,24 @@ pipeline {
             steps {
                 echo 'Pushing Docker image to Docker Hub'
 
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'dockerhub-pat-check',
-                        usernameVariable: 'DOCKER_USER',
-                        passwordVariable: 'DOCKER_TOKEN'
-                    )
-                ]) {
-                    powershell '''
-    $env:DOCKER_TOKEN | docker login --username $env:DOCKER_USER --password-stdin
+              withCredentials([
+    usernamePassword(
+        credentialsId: 'dockerhub-pat-check',
+        usernameVariable: 'DOCKER_USER',
+        passwordVariable: 'DOCKER_TOKEN'
+    )
+]) {
+    bat '''
+        @echo off
+        echo %DOCKER_TOKEN% | docker login --username %DOCKER_USER% --password-stdin
+        if errorlevel 1 exit /b 1
 
-    if ($LASTEXITCODE -ne 0) {
-        exit 1
-    }
+        docker push %IMAGE_NAME%:%IMAGE_TAG%
+        if errorlevel 1 exit /b 1
 
-    docker push "$env:IMAGE_NAME`:$env:IMAGE_TAG"
-
-    if ($LASTEXITCODE -ne 0) {
-        exit 1
-    }
-
-    docker logout
-'''
-                }
+        docker logout
+    '''
+}
             }
         }
     }
