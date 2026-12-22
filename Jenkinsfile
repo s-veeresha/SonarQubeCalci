@@ -62,19 +62,21 @@ pipeline {
                         passwordVariable: 'DOCKER_TOKEN'
                     )
                 ]) {
-                    bat '''
-                        @echo off
+                    powershell '''
+    $env:DOCKER_TOKEN | docker login --username $env:DOCKER_USER --password-stdin
 
-                        echo %DOCKER_TOKEN% | docker login -u %DOCKER_USER% --password-stdin
+    if ($LASTEXITCODE -ne 0) {
+        exit 1
+    }
 
-                        if errorlevel 1 exit /b 1
+    docker push "$env:IMAGE_NAME`:$env:IMAGE_TAG"
 
-                        docker push %IMAGE_NAME%:%IMAGE_TAG%
+    if ($LASTEXITCODE -ne 0) {
+        exit 1
+    }
 
-                        if errorlevel 1 exit /b 1
-
-                        docker logout
-                    '''
+    docker logout
+'''
                 }
             }
         }
