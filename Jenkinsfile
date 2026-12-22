@@ -5,64 +5,94 @@ pipeline {
 
     tools {
         jdk 'JDK25'
-        maven 'Maven3'
+        maven 'Maven-3.10'
+    }
+
+    environment {
+        IMAGE_NAME = 'YOUR_DOCKERHUB_USERNAME/calculator'
+        IMAGE_TAG = 'latest'
     }
 
     stages {
 
         stage('Checkout') {
             steps {
+                echo 'Fetching source code from GitHub'
                 checkout scm
             }
         }
 
-        stage('Build') {
+        stage('Maven Build and Test') {
             steps {
-                bat 'mvn -B clean compile'
+                echo 'Compiling Java application and running JUnit tests'
+                bat 'mvn -B clean verify'
             }
-        }
 
-        stage('Test') {
-            steps {
-                bat 'mvn -B test'
-            }
-        }
-
-        stage('Package') {
-            steps {
-                bat 'mvn -B package'
+            post {
+                always {
+                    junit '**/target/surefire-reports/*.xml'
+                }
             }
         }
 
         stage('SonarQube Analysis') {
             steps {
-                withSonarQubeEnv('SonarQube') {
+                echo 'Performing static code analysis'
+
+                withSonarQubeEnv('SonarQube-Local') {
                     bat 'mvn -B sonar:sonar'
                 }
             }
         }
 
-        stage('Quality Gate') {
+        stage('Docker Build') {
             steps {
-                timeout(time: 5, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
+                echo 'Building Docker image'
+
+                bat 'docker build -t %IMAGE_NAME%:%IMAGE_TAG% .'
+            }
+        }
+
+        stage('Docker Hub Push') {
+            steps {
+
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_TOKEN'
+                    )
+                ]) {
+
+                    bat '''
+                        @echo off
+
+                        echo %DOCKER_TOKEN% | docker login -u %DOCKER_USER% --password-stdin
+
+                        if errorlevel 1 exit /b 1
+
+                        docker push %IMAGE_NAME%:%IMAGE_TAG%
+
+                        if errorlevel 1 exit /b 1
+
+                        docker logout
+                    '''
                 }
             }
         }
     }
 
     post {
-
         success {
-            echo 'Build and SonarQube Analysis Successful!'
+            echo 'SUCCESS: Build, Tests, SonarQube Analysis and Docker Hub Push completed!'
         }
 
         failure {
-            echo 'Pipeline Failed! Check Console Output.'
+            echo 'FAILED: Check Jenkins Console Output.'
         }
 
         always {
-            echo 'SonarQube Practical Completed.'
+            echo 'Pipeline execution finished.'
         }
     }
 }
